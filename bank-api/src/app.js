@@ -238,6 +238,36 @@ app.listen(PORT, () => {
             console.log('Chaincode contract listener registered (assetListener)');
         } else {
             console.log('Contract listener API not available on this client version');
+            // Fallback: poll the ledger for changes and emit "pollChange" events
+            try {
+                let lastHash = null;
+                const crypto = require('crypto');
+                const pollInterval = Number(process.env.EVENT_POLL_INTERVAL_MS || 2000);
+
+                const pollFn = async () => {
+                    try {
+                        const latest = await contract.evaluateTransaction('GetAllAssets');
+                        const payload = utf8Decoder(latest) || '';
+                        const hash = crypto.createHash('sha256').update(payload).digest('hex');
+                        if (lastHash && hash !== lastHash) {
+                            const ev = { name: 'pollChange', payload: payload, timestamp: Date.now() };
+                            console.log('Polling detected ledger change, emitting pollChange');
+                            chaincodeEvents.emit('chaincodeEvent', ev);
+                        }
+                        lastHash = hash;
+                    } catch (e) {
+                        // log but don't crash the poll loop
+                        console.error('Error during ledger poll:', e.message || e);
+                    }
+                };
+
+                // initial run to set baseline
+                await pollFn();
+                setInterval(pollFn, pollInterval);
+                console.log(`Started polling fallback for ledger changes every ${pollInterval}ms`);
+            } catch (e) {
+                console.error('Failed to start polling fallback for events:', e);
+            }
         }
     } catch (err) {
         console.error('Failed to register contract listener:', err);

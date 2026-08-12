@@ -71,6 +71,7 @@ async function getNetwork() {
         await getContract();
     }
     return gateway.getNetwork(channelName);
+}
 
 async function getContract() {
     if (contractInstance) {

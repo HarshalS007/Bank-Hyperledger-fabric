@@ -1,119 +1,218 @@
-# Bank Asset Fabric Demo
+# Bank Asset Ledger — Hyperledger Fabric Demo
 
-Reviewer note: This repository contains the demo source code (chaincode and REST API). For security, Fabric crypto materials are intentionally excluded — please clone Hyperledger Fabric samples separately and follow the steps in this README to run the test-network locally. If you need help reproducing the demo, I can provide step-by-step assistance.
+A permissioned blockchain demo that models **financial asset accounts** on Hyperledger Fabric, exposed through a **Node.js REST API**.
 
-Short, friendly guide to the repository and how to run the three demo levels locally.
+| Component | Location | Description |
+|-----------|----------|-------------|
+| Chaincode | `bank-asset-chaincode/` | JavaScript smart contract (CRUD + transaction history) |
+| REST API | `bank-api/` | Express + Fabric Gateway |
+| Live events UI | `bank-api/public/events.html` | Server-sent events when ledger state changes |
 
-This repo contains a small Hyperledger Fabric sample used for an internship project:
+> **Note for reviewers:** This repository contains **application source code only**. The Fabric test network, binaries, and crypto material are **not included** — install them locally using the steps below (standard Fabric practice; avoids publishing private keys).
 
-- `fabric-samples/test-network` — Fabric test network helpers (from Fabric samples).
-- `bank-asset-chaincode` — JavaScript chaincode implementing simple financial asset accounts.
-- `bank-api` — Node.js Express REST API that talks to the chaincode via the Fabric Gateway.
+---
 
-If you plan to publish this repository on GitHub, please follow the "Prepare for publishing" section below — it explains how to avoid leaking private keys and other sensitive files.
+## What this demonstrates
 
-## What the project demonstrates
+- **Level 1 — Network:** Local Fabric test network (2 orgs, 1 Raft orderer) on channel `channel1`
+- **Level 2 — Chaincode:** Asset lifecycle on the ledger (`InitLedger`, create/read/update/delete, history)
+- **Level 3 — Application:** REST API that submits and evaluates chaincode transactions, plus a simple events dashboard
 
-- Level 1: Start a local Fabric test network (peers, orderer, CA).
-- Level 2: Deploy and interact with the `bankasset` chaincode (create/read/update/delete and history).
-- Level 3: Run the `bank-api` REST service and observe chaincode events (SSE demo UI at `/events.html`).
+### Asset data model
 
-## Quick run (local demo)
+Each account is keyed by `DEALERID`:
 
-1. Start Fabric test network (PowerShell on Windows):
+| Field | Description |
+|-------|-------------|
+| `DEALERID` | Primary key |
+| `MSISDN` | Mobile number |
+| `MPIN` | PIN |
+| `BALANCE` | Account balance |
+| `STATUS` | e.g. `ACTIVE` / `INACTIVE` |
+| `TRANSAMOUNT` | Last transaction amount |
+| `TRANSTYPE` | e.g. `INITIAL`, `CREDIT`, `DEBIT` |
+| `REMARKS` | Free-text note |
 
-```powershell
-cd fabric-samples\test-network
-.\network.sh up createChannel -ca
+---
+
+## Prerequisites
+
+| Tool | Purpose |
+|------|---------|
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Fabric peers, orderer, chaincode containers |
+| [Node.js 18+](https://nodejs.org/) | REST API and chaincode runtime |
+| Git Bash (Windows) or WSL | Run `network.sh` scripts |
+| ~8 GB RAM | Fabric containers |
+
+---
+
+## Reviewer setup (Windows)
+
+### Step 1 — Clone and install Fabric locally
+
+```bash
+git clone https://github.com/HarshalS007/Bank-Hyperledger-fabric.git
+cd Bank-Hyperledger-fabric
+
+chmod +x install-fabric.sh
+./install-fabric.sh docker binary samples
 ```
 
-2. Deploy chaincode:
+This creates `fabric-samples/` **inside the project folder** (gitignored). Expected layout:
 
-```powershell
-.\network.sh deployCC -ccn bankasset -ccp ..\..\bank-asset-chaincode -ccl javascript
+```
+YOUR_REPO/
+├── bank-api/
+├── bank-asset-chaincode/
+└── fabric-samples/
+    └── test-network/
 ```
 
-3. Start API (either locally or with Docker Compose):
+### Step 2 — Start network and create channel
 
-Local Node:
+Run in **Git Bash** from `fabric-samples/test-network`:
+
+```bash
+cd fabric-samples/test-network
+export MSYS_NO_PATHCONV=1
+./network.sh up createChannel -c channel1
+```
+
+> Use **Git Bash**, not PowerShell, for Fabric scripts on Windows.  
+> Channel name must be `channel1` (matches API configuration).
+
+### Step 3 — Deploy chaincode
+
+```bash
+export MSYS_NO_PATHCONV=1
+./network.sh deployCC -c channel1 -ccn bankasset -ccp ../../bank-asset-chaincode -ccl javascript
+```
+
+Allow 2–5 minutes for the chaincode Docker image to build.
+
+### Step 4 — Start the REST API
+
+In **PowerShell**:
+
 ```powershell
 cd bank-api
 npm install
 npm start
-# Open http://localhost:3000/events.html
 ```
 
-With Docker Compose:
-```powershell
-cd bank-api
-docker-compose up --build -d
-```
+### Step 5 — Verify
 
-4. (Optional) Run automated smoke tests:
+| Check | URL / command |
+|-------|----------------|
+| Health | http://localhost:3000/health |
+| Events UI | http://localhost:3000/events.html |
+| Init ledger | `Invoke-RestMethod -Method Post http://localhost:3000/api/assets/init` |
+| List assets | `Invoke-RestMethod http://localhost:3000/api/assets` |
 
-```powershell
-npx newman run "bank-api/postman_collection.json" --env-var "baseUrl=http://localhost:3000" --reporters cli,json --reporter-json-export "newman-report.json"
-```
-
-## Prepare for publishing (important)
-
-Before pushing this repo to a public GitHub repository:
-
-1. **Remove private crypto material** (very important):
-   - The Fabric `test-network` generates real private keys and certificates under `fabric-samples/test-network/organizations` (for example `users/*/msp/keystore/priv_sk`). Do NOT publish those files.
-   - Recommended action: move the `organizations` directory out of the repo (store it locally or in a private location), or remove the following paths from the Git index (see commands below) and keep them in your local machine only.
-
-2. **Ignore large or generated files**: add `node_modules/`, `newman-report.json`, editor settings and other local artifacts to `.gitignore` (file included in this repo).
-
-3. **Clean tracked sensitive files from Git history (if needed)**
-   - If you've already committed keys or sensitive files, you should remove them from the index before pushing. Example commands to run locally:
+Optional smoke tests (from repo root, API running):
 
 ```powershell
-# add .gitignore (already done), then remove tracked copies and commit
-git rm --cached -r fabric-samples/test-network/organizations
-git rm --cached newman-report.json
-git rm --cached -r node_modules
-git rm --cached reherasal.md
-git commit -m "cleanup: remove local artifacts and sensitive crypto material before publish"
-
-# Optional: rewrite history to completely purge sensitive files (use with care)
-# Install BFG or use git-filter-repo, see: https://rtyley.github.io/bfg-repo-cleaner/
+npx newman run bank-api/postman_collection.json --env-var "baseUrl=http://localhost:3000" --reporters cli
 ```
 
-4. **Verify before push**
+### Stop the network
 
-```powershell
-git status
-git ls-files | Select-String -Pattern "priv_sk|keystore|msp|newman-report.json|node_modules|reherasal.md"
-# Inspect any hits and remove them before push
+```bash
+cd fabric-samples/test-network
+./network.sh down
 ```
 
-5. **Push** (only after you verify no private keys are tracked):
+When cleaning generated crypto only (keep `organizations/cryptogen/` templates):
 
-```powershell
-git remote add origin git@github.com:yourusername/yourrepo.git
-git push -u origin main
+```bash
+rm -rf organizations/peerOrganizations organizations/ordererOrganizations channel-artifacts system-genesis-block log.txt
 ```
-
-## Files that are safe to publish
-
-- `bank-asset-chaincode/` (chaincode source)
-- `bank-api/` (API source, public Postman collection, UI)
-- `LEVELS.md`, `README_INTERVIEW.md` (documentation)
-- `.gitignore`, `package.json` and project metadata
-
-## Files you should not publish
-
-- Private keys and generated certs under `fabric-samples/test-network/organizations/*`
-- `node_modules/`
-- Local test artifacts such as `newman-report.json`
-- Editor settings you don't want to share (keep `.vscode/` local or ignore)
-
-If you'd like, I can prepare a minimal `fabric-setup.sh` script that will fetch necessary Fabric sample code or regenerate crypto materials on-demand so the repository itself does not contain secrets. Tell me if you want that.
 
 ---
-If you want, I can now:
-- Remove `newman-report.json` and add cleanup steps to a script (I will not push).
-- Create a small `CLEANUP.md` with exact commands tailored for this repo.
 
-Which of those should I do next?
+## API endpoints
+
+| Method | Path | Chaincode function | Type |
+|--------|------|-------------------|------|
+| `GET` | `/health` | — | Health check |
+| `POST` | `/api/assets/init` | `InitLedger` | Write |
+| `GET` | `/api/assets` | `GetAllAssets` | Read |
+| `GET` | `/api/assets/:dealerId` | `ReadAsset` | Read |
+| `POST` | `/api/assets` | `CreateAsset` | Write |
+| `PUT` | `/api/assets/:dealerId` | `UpdateAsset` | Write |
+| `DELETE` | `/api/assets/:dealerId` | `DeleteAsset` | Write |
+| `GET` | `/api/assets/:dealerId/history` | `GetAssetHistory` | Read |
+| `GET` | `/events/stream` | — | SSE ledger events |
+
+Example create request:
+
+```json
+{
+  "DEALERID": "DLR1001",
+  "MSISDN": "9876543210",
+  "MPIN": "1234",
+  "BALANCE": 5000,
+  "STATUS": "ACTIVE",
+  "TRANSAMOUNT": 0,
+  "TRANSTYPE": "INITIAL",
+  "REMARKS": "demo"
+}
+```
+
+---
+
+## Project structure
+
+```
+.
+├── bank-asset-chaincode/     # Fabric chaincode (JavaScript)
+│   ├── index.js
+│   └── lib/assetTransfer.js
+├── bank-api/                 # REST API
+│   ├── src/app.js            # Express routes
+│   ├── src/fabricGateway.js  # Fabric Gateway connection
+│   ├── public/events.html    # Live events UI
+│   └── postman_collection.json
+├── scripts/
+│   ├── smoke-tests.ps1
+│   └── smoke-tests.sh
+├── install-fabric.sh         # Bootstrap Fabric binaries + samples
+└── README.md
+```
+
+---
+
+## Architecture
+
+```
+ Client (Browser / Postman)
+         │
+         ▼
+   bank-api (Express :3000)
+         │  Fabric Gateway (gRPC + TLS)
+         ▼
+   peer0.org1 / peer0.org2
+         │  endorse & commit
+         ▼
+   bankasset chaincode
+         │
+         ▼
+   Ledger (world state + immutable history)
+```
+
+---
+
+## Troubleshooting (Windows)
+
+| Problem | Fix |
+|---------|-----|
+| `configtxgen` / `peer` path errors | Run from **Git Bash**; set `export MSYS_NO_PATHCONV=1` |
+| `crypto-config-org1.yaml` not found | Do not delete `organizations/cryptogen/` — restore with `git checkout test-network/organizations` inside `fabric-samples` |
+| API returns 500 | Confirm Docker containers are up; redeploy chaincode on `channel1` |
+| Channel name mismatch | Network and API must both use `channel1` |
+
+---
+
+## License
+
+Internship / educational demo project. Chaincode and API source are provided for review purposes.

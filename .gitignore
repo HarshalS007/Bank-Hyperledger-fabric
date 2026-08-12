@@ -1,12 +1,40 @@
+# Dependencies
 node_modules/
-newman-report.json
+**/node_modules/
+
+# Local Fabric install (binaries, crypto, generated artifacts — never commit)
+fabric-samples/
+
+# Secrets and crypto
 .env
+**/.env
+**/priv_sk
+**/keystore/
+*.pem
+
+# Local-only notes and interview prep (keep on your machine)
+LEVELS.md
+reherasal.md
+README_INTERVIEW.md
+CLEANUP.md
+
+# Internal publish/cleanup scripts (not for reviewers)
+scripts/cleanup.ps1
+scripts/cleanup.sh
+
+# Test artifacts and local config
+newman-report.json
+bank-api/tmp_asset.json
+bank-api/postman_collection_local.json
+
+# Editor and OS
 .vscode/
-fabric-samples/test-network/organizations/
 *.log
 *.tgz
 dist/
 coverage/
 /*.zip
-reherasal.md
-LEVELS.md
+
+# Redundant root-level chaincode deps (chaincode has its own package.json)
+/package.json
+/package-lock.json
