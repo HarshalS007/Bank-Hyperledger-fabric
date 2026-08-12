@@ -1,0 +1,30 @@
+version: '3.7'
+
+networks:
+  fabric_test:
+    name: fabric_test
+    external: true
+
+services:
+  bank-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bank-api
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - CHANNEL_NAME=channel1
+      - CHAINCODE_NAME=bankasset
+      - MSP_ID=Org1MSP
+      - PEER_ENDPOINT=peer0.org1.example.com:7051
+      - PEER_HOST_ALIAS=peer0.org1.example.com
+      - CRYPTO_PATH=/crypto
+      - KEY_PATH=/crypto/users/User1@org1.example.com/msp/keystore
+      - CERT_PATH=/crypto/users/User1@org1.example.com/msp/signcerts
+      - TLS_CERT_PATH=/crypto/peers/peer0.org1.example.com/tls/ca.crt
+    volumes:
+      - ../fabric-samples/test-network/organizations/peerOrganizations/org1.example.com:/crypto
+    networks:
+      - fabric_test

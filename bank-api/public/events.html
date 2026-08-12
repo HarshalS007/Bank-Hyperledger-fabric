@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Bank Asset Events</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 16px; }
+    #log { width: 100%; height: 60vh; border: 1px solid #ccc; padding: 8px; overflow:auto; white-space:pre-wrap; }
+    button { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Bank Asset Chaincode Events</h2>
+  <div id="log">Connecting to event stream...</div>
+  <button id="create">Create sample asset</button>
+
+  <script>
+    const logEl = document.getElementById('log');
+    function append(msg) { logEl.textContent += msg + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+
+    const es = new EventSource('/events/stream');
+    es.onopen = () => append('[connected]');
+    es.onerror = (e) => append('[error] ' + (e && e.message ? e.message : 'connection error'));
+    es.onmessage = (m) => {
+      try {
+        const data = JSON.parse(m.data);
+        append('[event] ' + data.name + ' @' + new Date(data.timestamp).toLocaleTimeString() + ' -> ' + JSON.stringify(data.payload));
+      } catch (e) {
+        append('[event] ' + m.data);
+      }
+    };
+
+    document.getElementById('create').addEventListener('click', async () => {
+      const id = 'DLR' + Math.floor(Math.random()*900+100);
+      const body = { DEALERID: id, MSISDN: '900' + Math.floor(Math.random()*9000000+1000000), MPIN: '0000', BALANCE: 10 };
+      try {
+        const r = await fetch('/api/assets', { method: 'POST', headers: { 'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        const j = await r.json();
+        append('[created] ' + JSON.stringify(j));
+      } catch (e) {
+        append('[create failed] ' + e.message);
+      }
+    });
+  </script>
+</body>
+</html>

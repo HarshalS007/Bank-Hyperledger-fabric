@@ -1,0 +1,12 @@
+node_modules/
+newman-report.json
+.env
+.vscode/
+fabric-samples/test-network/organizations/
+*.log
+*.tgz
+dist/
+coverage/
+/*.zip
+reherasal.md
+LEVELS.md

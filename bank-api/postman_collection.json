@@ -1,0 +1,99 @@
+{
+  "info": {
+    "name": "Bank API Smoke Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "InitLedger",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/assets/init",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api","assets","init"]
+        }
+      }
+    },
+    {
+      "name": "GetAllAssets",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/assets",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api","assets"]
+        }
+      }
+    },
+    {
+      "name": "CreateAsset",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"DEALERID\": \"{{DEALERID}}\",\n  \"MSISDN\": \"900{{Math.floor(Math.random()*9000000+1000000)}}\",\n  \"MPIN\": \"0000\",\n  \"BALANCE\": 1000,\n  \"STATUS\": \"ACTIVE\",\n  \"TRANSAMOUNT\": 0,\n  \"TRANSTYPE\": \"INITIAL\",\n  \"REMARKS\": \"postman test\"\n}"
+        },
+        "event": [
+          {
+            "listen": "prerequest",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "// generate a random DEALERID for each run to avoid conflicts",
+                "var id = 'DLR' + Math.floor(Math.random() * 900 + 100);",
+                "pm.environment.set('DEALERID', id);",
+                "pm.collectionVariables.set && pm.collectionVariables.set('DEALERID', id);",
+                "pm.variables.set('DEALERID', id);"
+              ]
+            }
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:3000/api/assets",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api","assets"]
+        }
+      }
+    },
+    {
+      "name": "GetAssetHistory",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/assets/{{DEALERID}}/history",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api","assets","{{DEALERID}}","history"]
+        }
+      }
+    }
+  ]
+}
